@@ -783,6 +783,15 @@
     popup,
     /** Opens TikTok's menu (Left from lean.js's player). */
     menu() { setMode('menu'); },
+    video() { setMode('video'); },
+    focusFavorite() {
+      if (popup() || checking) return false;
+      const button = sideButtons().find(el => el.dataset.e2e === 'favorite-icon');
+      if (!button) return false;
+      setMode('side');
+      focus(button);
+      return true;
+    },
     get mode() { return mode; },
   };
 
