@@ -344,7 +344,7 @@
     @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
 
     .progress { position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.18); }
-    .progress > div { height: 100%; background: rgba(255, 255, 255, 0.92); transform-origin: 0 0; transform: scaleX(0); }
+    .progress > div { height: 100%; background: rgba(255, 255, 255, 0.92); transform-origin: 0 0; transform: scaleX(0); will-change: transform; }
     .progress > div.run { transition: transform 260ms linear; }
 
     .center { position: absolute; z-index: 7; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
@@ -354,11 +354,15 @@
     .root.is-paused .paused { opacity: 1; transform: scale(1); }
     .dots { position: absolute; left: 50%; top: 50%; width: 44px; height: 20px; margin: -10px 0 0 -22px; opacity: 0; transition: opacity 200ms ease; }
     .root.buffering .dots { opacity: 1; }
-    .dots i, .wait i { position: absolute; top: 3px; width: 14px; height: 14px; border-radius: 50%; }
-    .dots i:first-child, .wait i:first-child { background: #25f4ee; animation: orbit 900ms linear infinite; }
-    .dots i:last-child, .wait i:last-child { background: #fe2c55; animation: orbit 900ms linear infinite reverse; }
+    .dots i, .wait i { position: absolute; top: 3px; left: 4px; width: 14px; height: 14px; border-radius: 50%; }
+    .dots i:first-child, .wait i:first-child { background: #25f4ee; }
+    .dots i:last-child, .wait i:last-child { background: #fe2c55; animation-direction: reverse; }
+    /* Only while they show: an animation out of sight still costs every frame, and moved by transform, which
+       costs no layout. (They used to run for good, moving "left": about 33 layouts a second under every video.) */
+    .root.buffering .dots i, .wait i { animation: orbit 900ms linear infinite; will-change: transform; }
+    .root.buffering .dots i:last-child, .wait i:last-child { animation-direction: reverse; }
     .wait { position: relative; width: 44px; height: 20px; margin: 36px auto; }
-    @keyframes orbit { 0%, 100% { left: 4px; } 50% { left: 26px; } }
+    @keyframes orbit { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(22px); } }
     .burst { position: absolute; z-index: 7; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px;
       fill: #fe2c55; opacity: 0; pointer-events: none; filter: drop-shadow(0 4px 18px rgba(254, 44, 85, 0.5)); }
     .burst.go { animation: burst 760ms cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -568,11 +572,21 @@
   let firstPlayAt = 0;
   const ready = () => { if (!firstPlayAt) firstPlayAt = performance.now(); };
   /**
-   * The app's loading screen comes down as the first video starts. Said when it's handed to the player, not
-   * when it plays: TikTok's app is still loading then and keeps this thread busy for seconds, so a
-   * "playing" event arrives long after the picture does. The app waits a moment on its own clock instead.
+   * The app's loading screen comes down when the first video's picture is on screen, not when it's handed to
+   * the player: on this TV the first video needs seconds to load, and the screen used to lift onto a still
+   * cover with dots over it. (The app has a longest wait of its own, should no picture come.)
    */
-  const starting = () => { try { window.falconApp?.postMessage('starting'); } catch (_) {} };
+  let shownToApp = false;
+  const firstPicture = v => {
+    const say = () => {
+      if (shownToApp) return;
+      shownToApp = true;
+      mark('firstFrame');
+      try { window.falconApp?.postMessage('playing'); } catch (_) {}
+    };
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(say);
+    v.addEventListener('playing', say, { once: true });
+  };
 
   // ---- Playing --------------------------------------------------------------------------------------
 
@@ -1465,7 +1479,7 @@
     host.style.zIndex = next === 'on' ? '2147483600' : next === 'menu' ? '2147482000' : '0';
     document.documentElement.classList.toggle('falcon-lean', next !== 'off');
     if (next === 'on') {
-      if (!started) { started = true; mark('show'); show(0); starting(); }
+      if (!started) { started = true; mark('show'); show(0); firstPicture(current); }
       else if (current && !userPaused && !backgrounded && view !== 'profile') { current.play().catch(() => {}); untilMoving(current); warm(slotOf(index + 1)); }
       wake();
     } else {

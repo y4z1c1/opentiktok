@@ -47,6 +47,9 @@
        The bar shows when the remote moves to the controls; while watching, a thin line stands in for it. */
     [data-e2e="anchoring-ambient"] { display: none !important; }
     html:not(.falcon-controls) [data-e2e="anchoring-playback-chrome"] { display: none !important; }
+    /* Under lean.js's player TikTok's own videos never play, so its loading rings would spin for good, out of
+       sight: about 30 layouts and paints a second. Its animations hold still while the player is up. */
+    html.falcon-lean [id^="main-content"] * { animation-play-state: paused !important; }
     html.falcon-controls [data-e2e="anchoring-playback-chrome"] { animation: falcon-fade 160ms ease-out; }
     @keyframes falcon-fade { from { opacity: 0; } }
     #falcon-progress {
@@ -162,7 +165,15 @@
   };
 
   /** The pop-up on top, if any: the cookie banner first, then the last one open. */
+  let popupAt = -1e9, popupWas = null;
   const popup = () => {
+    // Asked several times in a row (this script's timer, lean.js's, a key): looked up once.
+    const now = performance.now();
+    if (now - popupAt < 100 && (!popupWas || popupWas.isConnected)) return popupWas;
+    popupAt = now;
+    return popupWas = findPopup();
+  };
+  const findPopup = () => {
     // The banner element itself has no size; its buttons do.
     const banner = document.querySelector('tiktok-cookie-banner')?.shadowRoot;
     if (banner && [...banner.querySelectorAll('button')].some(visible)) return banner;

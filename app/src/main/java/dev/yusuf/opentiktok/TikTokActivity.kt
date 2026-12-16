@@ -75,15 +75,14 @@ class TikTokActivity : Activity() {
                 WebViewCompat.addDocumentStartJavaScript(web, script, setOf("https://*.tiktok.com"))
             }
         }
-        // The scripts say when the feed is playing (or a page without videos has loaded). lean.js says
-        // "starting" as it hands the first video to the player, with its first frame due a moment later.
+        // The scripts say when the feed is playing (or a page without videos has loaded): lean.js when its
+        // first video's picture is on screen.
         // tv.js also sends the viewer's taps and drags on TikTok's checks, and its taps on text fields ("pointer …").
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(web, "falconApp", setOf("https://*.tiktok.com")) { _, message, _, _, _ ->
                 val data = message.data.orEmpty()
                 when {
                     data.startsWith("pointer ") -> pointer(data)
-                    data == "starting" -> loading.postDelayed(::ready, FIRST_FRAME_MS)
                     else -> ready()
                 }
             }
@@ -284,7 +283,6 @@ class TikTokActivity : Activity() {
         private const val LOGIN_URL = "https://www.tiktok.com/login/qrcode"
         private const val HINT_MS = 6_000L
         private const val LOADING_MAX_MS = 15_000L
-        private const val FIRST_FRAME_MS = 900L
         private val CHROME_VERSION = Regex("Chrome/([0-9.]+)")
     }
 }
