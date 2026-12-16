@@ -64,11 +64,6 @@ class TikTokActivity : Activity() {
             setAcceptThirdPartyCookies(web, true)
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            // A build can carry hatun modu's creators in an untracked hatun-seed.json; lean.js adds them once.
-            if (assets.list("")?.contains("hatun-seed.json") == true) {
-                val seed = assets.open("hatun-seed.json").bufferedReader().use { it.readText() }
-                WebViewCompat.addDocumentStartJavaScript(web, "window.falconSeeds = $seed;", setOf("https://*.tiktok.com"))
-            }
             // lean.js first: on the feed it takes the remote before tv.js sees it.
             for (name in listOf("lean.js", "tv.js")) {
                 val script = assets.open(name).bufferedReader().use { it.readText() }
